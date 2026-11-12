@@ -1168,7 +1168,7 @@ const make_feedback_div = () => {
 
 const highest_id_sent_state = (() => {let state = 0; return {get: () => (state), set: (x) => {state = x;}};})();
 
-const initialize_network_manager = ({send_encrypted_data, self_device_id}) => {
+const initialize_network_manager = ({send_encrypted_data, self_device_id, defer}) => {
   let highest_ack_sent = 0;
   const to_be_sent = [];
   let killed = false;
@@ -1192,8 +1192,8 @@ const initialize_network_manager = ({send_encrypted_data, self_device_id}) => {
       await sleep((ENABLE_SLOWER_SYNCHRONIZATION) ? 7000 : 1000);
     }
   })();
-  const kill_network_manager = () => {killed = true;};
-  return {network_buffer: to_be_sent, kill_network_manager};
+  defer(() => {killed = true;});
+  return {network_buffer: to_be_sent};
 };
 
 const test_1 = () => {
@@ -1334,8 +1334,7 @@ const old_main = async({socket_io, defer}) => {
   if(ENABLE_SIMULATION)
     harness.simulate();
 
-  const {network_buffer: to_be_sent, kill_network_manager} = initialize_network_manager({send_encrypted_data, self_device_id});
-  defer(kill_network_manager);
+  const {network_buffer: to_be_sent} = initialize_network_manager({send_encrypted_data, self_device_id, defer});
 
   let ephemeral_data = {clock: 0, causal_tree: []};
   let main_data = {current: [], history: []};
