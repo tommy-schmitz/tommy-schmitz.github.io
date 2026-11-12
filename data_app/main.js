@@ -1171,11 +1171,15 @@ const highest_id_sent_state = (() => {let state = 0; return {get: () => (state),
 const initialize_network_manager = ({send_encrypted_data, self_device_id}) => {
   let highest_ack_sent = 0;
   const to_be_sent = [];
+  let killed = false;
   (async() => {
     if(ENABLE_SLOWER_SYNCHRONIZATION  &&  self_device_id === 1)
       await sleep(3500);
 
     while(true) {
+      if(killed)
+        break;
+
       console.log('syncing');
       const ack = highest_id_received_state.get();
       const chunk = to_be_sent.slice(0, 2000);
@@ -1188,7 +1192,8 @@ const initialize_network_manager = ({send_encrypted_data, self_device_id}) => {
       await sleep((ENABLE_SLOWER_SYNCHRONIZATION) ? 7000 : 1000);
     }
   })();
-  return {network_buffer: to_be_sent};
+  const kill_network_manager = () => {killed = true;};
+  return {network_buffer: to_be_sent, kill_network_manager};
 };
 
 const test_1 = () => {
@@ -1327,7 +1332,8 @@ const old_main = async({socket_io, defer}) => {
   if(ENABLE_SIMULATION)
     harness.simulate();
 
-  const {network_buffer: to_be_sent} = initialize_network_manager({send_encrypted_data, self_device_id});
+  const {network_buffer: to_be_sent, kill_network_manager} = initialize_network_manager({send_encrypted_data, self_device_id});
+  defer(kill_network_manager);
 
   let ephemeral_data = {clock: 0, causal_tree: []};
   let main_data = {current: [], history: []};
