@@ -1323,7 +1323,7 @@ const old_main = async({socket_io, defer}) => {
     ui, socket_io, interlocutor_latest_history, handle_decrypted_message, keys
   });
 
-  const send_file_widget = make_send_file_widget({send_encrypted_data});
+  const send_file_widget = make_send_file_widget({send_encrypted_data, notify, defer});
 
   ui.main_page_body.innerText = 'Connection established. Loading initial data ...';
 
