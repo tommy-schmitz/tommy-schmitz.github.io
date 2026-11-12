@@ -1301,6 +1301,8 @@ const old_main = async({socket_io, defer}) => {
       handle_network_operations_(parsed.chunk);
       if(latest_history_state.get() === parsed.total_count)
         done_processing_latest_history.resolve();
+    } else if(parsed.type === 'file piece') {
+      send_file_widget.handle_file_piece(parsed);
     } else {
       console.warn('Unrecognized message type (2):', parsed.type);
     }
@@ -1313,6 +1315,8 @@ const old_main = async({socket_io, defer}) => {
   const {send_encrypted_data, self_device_id, disconnected, disconnect} = await get_encrypted_channel({
     ui, socket_io, interlocutor_latest_history, handle_decrypted_message, keys
   });
+
+  const send_file_widget = make_send_file_widget({send_encrypted_data});
 
   ui.main_page_body.innerText = 'Connection established. Loading initial data ...';
 
@@ -1383,6 +1387,8 @@ const old_main = async({socket_io, defer}) => {
 
   ui.main_page_body.appendChild(editor.div);
   ui.main_page_body.appendChild(feedback_div);
+
+  ui.main_page_body.appendChild(send_file_widget.elem);
 
   await disconnected.promise;
 };
