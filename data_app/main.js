@@ -1308,6 +1308,8 @@ const old_main = async({socket_io, defer}) => {
         done_processing_latest_history.resolve();
     } else if(parsed.type === 'file piece') {
       send_file_widget.handle_file_piece(parsed);
+    } else if(parsed.type === 'file piece ack') {
+      send_file_widget.handle_file_piece_ack(parsed);
     } else {
       console.warn('Unrecognized message type (2):', parsed.type);
     }

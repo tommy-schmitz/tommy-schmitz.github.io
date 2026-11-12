@@ -1,11 +1,21 @@
 const make_send_file_widget = ({send_encrypted_data}) => {
+  const CHUNK = 50000;  // bytes
+
   let receipt_buffer = new Uint8Array(0);
   let receipt_filename = '';
+  let highest_ack = 0;
+
   const handle_file_piece = ({file_total_size, data, index, filename}) => {
+    if(index % (CHUNK*10) === 0)
+      send_encrypted_data({type: 'file piece ack', index});
     if(receipt_buffer.length !== file_total_size)
       receipt_buffer = new Uint8Array(file_total_size);
     receipt_filename = filename;
     receipt_buffer.set(decode_binary(data), index);
+  };
+
+  const handle_file_piece_ack = ({index}) => {
+    highest_ack = index;
   };
 
   const make_send_file_button = ({parent, send_encrypted_data}) => {
@@ -16,7 +26,7 @@ const make_send_file_widget = ({send_encrypted_data}) => {
       const file = input.files[0];
       const buf = new Uint8Array(await file.arrayBuffer());
       console.log({name: file.name, len: buf.length});
-      const CHUNK = 50000;  // bytes
+      highest_ack = 0;
       for(let i=0; i<buf.length; i+=CHUNK) {
         await send_encrypted_data({
           type: 'file piece',
@@ -25,6 +35,10 @@ const make_send_file_widget = ({send_encrypted_data}) => {
           index: i,
           data: encode_binary(buf.subarray(i, i+CHUNK)),
         });
+        console.log('sent chunk ' + (i/CHUNK));
+        await sleep(0);
+        while(highest_ack < i - CHUNK*20)
+          await sleep(1000);
       }
     };
 
@@ -75,5 +89,5 @@ const make_send_file_widget = ({send_encrypted_data}) => {
   make_send_file_button({parent: send_file_widget, send_encrypted_data});
   make_receive_file_button({parent: send_file_widget});
 
-  return {elem: send_file_widget, handle_file_piece};
+  return {elem: send_file_widget, handle_file_piece, handle_file_piece_ack};
 };
