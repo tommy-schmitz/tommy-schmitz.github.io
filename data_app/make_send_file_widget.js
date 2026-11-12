@@ -16,7 +16,7 @@ const make_send_file_widget = ({send_encrypted_data}) => {
       const file = input.files[0];
       const buf = new Uint8Array(await file.arrayBuffer());
       console.log({name: file.name, len: buf.length});
-      const CHUNK = 1e5;
+      const CHUNK = 50000;  // bytes
       for(let i=0; i<buf.length; i+=CHUNK) {
         await send_encrypted_data({
           type: 'file piece',
