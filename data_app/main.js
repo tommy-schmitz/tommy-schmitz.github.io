@@ -1295,7 +1295,7 @@ const old_main = async({socket_io, defer}) => {
       if(ack <= highest_id_sent_state.get()) {
         cleanup_history({cutoff_id: ack, main_data});
       } else {
-        console.warn('adversary detected');
+//        console.warn('adversary detected');  // Apparently this detection causes false positives at the moment. Fix someday? Disable for now.
       }
       to_be_sent.splice(0, to_be_sent.length, ...to_be_sent.filter((x) => (x.id > ack)));
     } else if(parsed.type === 'latest clock') {
