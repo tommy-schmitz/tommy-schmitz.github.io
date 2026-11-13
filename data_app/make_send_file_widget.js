@@ -57,16 +57,17 @@ const make_send_file_widget = ({send_encrypted_data, notify, defer}) => {
           if(killed)
             break;
 
+          const subarray = buf.subarray(i, i+CHUNK);
           await send_encrypted_data({
             type: 'file piece',
             filename: file.name,
             file_total_size: buf.length,
             index: i,
-            data: encode_binary(buf.subarray(i, i+CHUNK)),
+            data: encode_binary(subarray),
           });
           console.log('sent chunk ' + (i/CHUNK));
 
-          sender_div.innerText = `Sending a file (${(100*i/buf.length).toFixed(1)}%).`;
+          sender_div.innerText = `Sending a file (${(100*(i+subarray.length)/buf.length).toFixed(1)}%).`;
           const cancel_button = document.createElement('button');
           cancel_button.innerText = 'Cancel sending';
           cancel_button.addEventListener('click', () => {
