@@ -1,6 +1,6 @@
 const make_send_file_widget = ({send_encrypted_data, notify, defer}) => {
   const CHUNK = 50000;  // bytes
-  const WINDOW = 20;    // # of chunks to receive before sending an ack
+  const WINDOW = 10;    // # of chunks to receive before sending an ack
 
   const sender_div = document.createElement('div');
   sender_div.style.cssText = `display: inline-block;`;
