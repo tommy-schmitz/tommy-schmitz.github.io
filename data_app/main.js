@@ -106,6 +106,7 @@ const make_deferrer = () => {
     if(already_finalized)
       throw new Error('multiple calls to finalize()');
 
+    already_finalized = true;
     let errored = false;
     for(let i=a.length-1; i>=0; --i) {
       try {
@@ -116,7 +117,6 @@ const make_deferrer = () => {
       }
     }
     a.length = 0;
-    already_finalized = true;
     if(errored)
       throw new Error('errors during finalize() (see console errors)');
   };
