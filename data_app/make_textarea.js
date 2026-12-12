@@ -1,5 +1,9 @@
 const make_textarea = ({on_change, on_undo, on_redo}) => {
   const textarea = document.createElement('textarea');
+  textarea.style.cssText = `\
+    width: 100%;
+    height: calc(100% - 50px);
+  `;
   let prev_value = '';
   let start;
   let end;
