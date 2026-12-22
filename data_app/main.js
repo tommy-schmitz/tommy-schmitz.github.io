@@ -21,6 +21,14 @@ const ENABLE_TIMESTAMP_REPLACEMENT = false;
 
 const ENABLE_SIMULATION = false;
 
+const safe_JSON_parse = (...stuff) => {
+  try {
+    return JSON.parse(...stuff);
+  } catch(e) {
+    return undefined;
+  }
+};
+
 const sleep = (millis) => (new Promise((resolve, reject) => (setTimeout(resolve, millis))));
 
 const time_now = (() => {
@@ -244,31 +252,94 @@ const RELAY_SERVER_URL = (() => {
 //  }
 })();
 
-const get_master_keys = async(ui) => {
+const get_keys_advanced = async(ui) => {
+  const {promise, resolve} = make_resolvable_promise();
+
+  ui.main_page_body.innerText = '';
+
+  const textarea = document.createElement('textarea');
+  textarea.style.cssText = 'width: 350px; height: 125px';
+  textarea.value = '{\n  "master_public_key": {...},\n  "master_private_key": {...},\n  "partner_key": {...}\n}';
+  ui.main_page_body.appendChild(textarea);
+
+  ui.main_page_body.appendChild(document.createElement('br'));
+
+  const submit_button = document.createElement('button');
+  submit_button.innerText = 'Submit';
+  submit_button.addEventListener('click', async() => {
+    const stuff = safe_JSON_parse(textarea.value);
+    const keys = {
+      master_public_key: await window.crypto.subtle.importKey('jwk', stuff.master_public_key,
+                                                              {name: "ECDSA", namedCurve: "P-384"}, true, ['verify']),
+      master_private_key: await window.crypto.subtle.importKey('jwk', stuff.master_private_key,
+                                                               {name: "ECDSA", namedCurve: "P-384"}, true, ['sign']),
+      partner_key: await window.crypto.subtle.importKey('jwk', stuff.partner_key,
+                                                        {name: 'ECDSA', namedCurve: 'P-384'}, true, ['verify']),
+    };
+    resolve({type: 'value', value: {type: 'advanced', keys}});
+  });
+  ui.main_page_body.appendChild(submit_button);
+
+  ui.main_page_body.appendChild(document.createElement('br'));
+
+  const back_button = document.createElement('button');
+  back_button.innerText = 'Back';
+  back_button.addEventListener('click', () => {
+    resolve({type: 'promise', promise: get_master_keys_normal(ui)});
+  });
+  ui.main_page_body.appendChild(back_button);
+
+  return await promise;
+};
+
+const get_master_keys_normal = async(ui) => {
   const maybe_public_key = localStorage.getItem('master_public_key');
   const maybe_private_key = localStorage.getItem('master_private_key');
   if(maybe_public_key !== null  &&  maybe_private_key !== null) {
-    return {
+    return {type: 'value', value: {type: 'normal', keys: {
       master_public_key: await window.crypto.subtle.importKey('jwk', JSON.parse(maybe_public_key),
                                                               {name: "ECDSA", namedCurve: "P-384"}, true, ['verify']),
       master_private_key: await window.crypto.subtle.importKey('jwk', JSON.parse(maybe_private_key),
                                                                {name: "ECDSA", namedCurve: "P-384"}, true, ['sign']),
-    };
+    }}};
   }
 
   ui.main_page_body.innerText = 'Click here to generate your cryptographic keys, which will be stored in your web browser: ';
 
+  const {promise, resolve, reject} = make_resolvable_promise();
+
   const generate_button = document.createElement('button');
   generate_button.innerText = 'GENERATE';
-  const button_promise = new Promise((resolve, reject) => (generate_button.addEventListener('click', resolve)));
+  generate_button.addEventListener('click', () => {resolve('generate');});
   ui.main_page_body.appendChild(generate_button);
 
-  await button_promise;
+  ui.main_page_body.appendChild(document.createElement('br'));
+  ui.main_page_body.appendChild(document.createElement('br'));
 
-  const keys = await window.crypto.subtle.generateKey({name: "ECDSA", namedCurve: "P-384"}, true, ['sign', 'verify']);
-  localStorage.setItem('master_public_key', JSON.stringify(await window.crypto.subtle.exportKey('jwk', keys.publicKey)));
-  localStorage.setItem('master_private_key', JSON.stringify(await window.crypto.subtle.exportKey('jwk', keys.privateKey)));
-  return {master_private_key: keys.privateKey, master_public_key: keys.publicKey};
+  const advanced_button = document.createElement('button');
+  advanced_button.innerText = 'Advanced';
+  advanced_button.addEventListener('click', () => {resolve('advanced');});
+  ui.main_page_body.appendChild(advanced_button);
+
+  const clicked = await promise;
+
+  if(clicked === 'generate') {
+    const keys = await window.crypto.subtle.generateKey({name: "ECDSA", namedCurve: "P-384"}, true, ['sign', 'verify']);
+    localStorage.setItem('master_public_key', JSON.stringify(await window.crypto.subtle.exportKey('jwk', keys.publicKey)));
+    localStorage.setItem('master_private_key', JSON.stringify(await window.crypto.subtle.exportKey('jwk', keys.privateKey)));
+    return {type: 'value', value: {type: 'normal', keys: {master_private_key: keys.privateKey, master_public_key: keys.publicKey}}};
+  } else if(clicked === 'advanced') {
+    return {type: 'promise', promise: get_keys_advanced(ui)};
+  } else {
+    throw new Error('unexpected value of clicked');
+  }
+};
+
+const get_master_keys = async(ui) => {  // Trampoline pattern
+  let thing = await get_master_keys_normal(ui);
+  while(thing.type === 'promise')
+    thing = await thing.promise;
+  return thing.value;
 };
 
 const export_public_key = async(public_key) => {
@@ -277,8 +348,7 @@ const export_public_key = async(public_key) => {
 
 const page_load_promise = new Promise((resolve, reject) => (window.addEventListener('load', resolve)));
 
-const get_keys = async({ui}) => {
-  const {master_public_key, master_private_key} = await get_master_keys(ui);
+const get_partner_key = async({ui, master_public_key, master_private_key}) => {
   const public_jwk_string = await export_public_key(master_public_key);
 
   const maybe_partner_key = localStorage.getItem('partner_key');
@@ -336,6 +406,19 @@ const get_keys = async({ui}) => {
     } catch(_) {
       feedback_div.innerText = "Error loading partner's key. Try again.";
     }
+  }
+};
+
+const get_keys = async({ui}) => {
+  const thing = await get_master_keys(ui);
+  if(thing.type === 'advanced') {
+    return thing.keys;
+  } else if(thing.type === 'normal') {
+    const {master_public_key, master_private_key} = thing.keys;
+    return await get_partner_key({ui, master_public_key, master_private_key});
+  } else {
+    console.log({diagnostic: thing});
+    throw new Error('unexpected value of thing.type');
   }
 };
 
